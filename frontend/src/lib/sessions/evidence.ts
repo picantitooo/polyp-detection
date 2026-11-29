@@ -16,6 +16,8 @@ export type Finding = {
 	evidenceIds: string[];
 	decision: 'Revisado' | 'Descartado' | 'No concluyente';
 	note: string;
+	classification?: string;
+	review?: { decision: 'pending' | 'confirmed' | 'discarded'; note: string };
 };
 
 export function parseDetection(message: unknown): Detection | null {
@@ -73,6 +75,7 @@ async function access<T>(
 
 export const saveEvidence = (item: Evidence) => access('evidence', 'readwrite', (table) => table.add(item));
 export const saveFinding = (item: Finding) => access('findings', 'readwrite', (table) => table.add(item));
+export const updateFinding = (item: Finding) => access('findings', 'readwrite', (table) => table.put(item));
 export const listEvidence = (): Promise<Evidence[]> => access('evidence', 'readonly', (table) => table.getAll());
 export const listFindings = (): Promise<Finding[]> => access('findings', 'readonly', (table) => table.getAll());
 export const listReports = (): Promise<SessionReport[]> => access('reports', 'readonly', (table) => table.getAll());
