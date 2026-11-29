@@ -2,9 +2,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
 
-  import { env } from '$env/dynamic/public';
+  import { apiUrl as API_URL } from '$lib/api-url';
   import { fetchIceServers, turnConnectivityError } from '$lib/webrtc/ice';
-  const API_URL = (env.PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 
   // Referencias a los elementos de video.
   let localVideo: HTMLVideoElement;

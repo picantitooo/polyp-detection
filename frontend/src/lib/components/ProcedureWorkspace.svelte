@@ -5,7 +5,7 @@
 	import { parseDetection, saveEvidence, evidenceImage, type Evidence } from '$lib/sessions/evidence';
 	import { onDestroy } from 'svelte';
 	import { goto, beforeNavigate } from '$app/navigation';
-	import { env } from '$env/dynamic/public';
+	import { apiUrl } from '$lib/api-url';
 	import { fetchIceServers, turnConnectivityError } from '$lib/webrtc/ice';
 	import { useSessions } from '$lib/sessions/context.svelte';
 	import { formatDuration, durationSeconds } from '$lib/domain/sessions/session';
@@ -28,7 +28,6 @@
 	}
 	const sessions = useSessions();
 	const preferences = usePreferences();
-	const apiUrl = (env.PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 	let sourceType = $state<'camera' | 'file'>('camera');
 	let selectedCameraId = $state('');
 	let selectedFile = $state<File | null>(null);
@@ -253,6 +252,7 @@
 		const controller = new AbortController();
 		request = controller;
 		connecting = true;
+		annotated = true;
 		status = 'Negociando conexión con FastAPI...';
 		const timeout = setTimeout(() => controller.abort(), 60000);
 		const valid = () => !destroyed && peer === pendingPeer && !controller.signal.aborted;
@@ -298,7 +298,6 @@
 				if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
 					errorMessage =
 						'La conexión se interrumpió. La imagen anotada podría estar detenida; consulta la fuente original.';
-					annotated = false;
 				}
 				if (connected) errorMessage = '';
 			};
@@ -334,7 +333,6 @@
 			if (!valid()) return;
 			await pc.setRemoteDescription(new RTCSessionDescription(answer));
 			if (!valid()) return;
-			annotated = preferences.value.defaultVideo === 'annotated';
 			status = `WebRTC: ${pc.connectionState}`;
 		} catch (error) {
 			if (request !== controller || destroyed) return;
@@ -406,11 +404,9 @@
 			<a class="button primary" href={resolve('/sessions/new')}>Nueva sesión</a>
 		</section>
 	{:else}
-		<header class="workspace-heading">
+		<header class="workspace-heading" class:visually-hidden={preparing}>
 			{#if preparing}
-				<h1 class="visually-hidden">Verificar señal de video</h1>
-				<a class="text-link" href={resolve('/sessions')}>← Sesiones</a>
-			{:else}
+				<h1 class="visually-hidden">Verificar señal de video</h1>			{:else}
 				<div class="live-breadcrumb"><a class="text-link" href={resolve('/sessions')}>← Sesiones</a><span aria-hidden="true">/</span><h1>Asistencia en curso</h1></div>
 			{/if}
 			{#if !preparing}<div class="session-indicators">
@@ -464,6 +460,7 @@
 							{#if preparing}<button class="signal-preview" onclick={preview} disabled={busy || (sourceType === 'file' && !selectedFile)}>{busy ? 'Preparando…' : '▷ Previsualizar'}</button>{/if}
 						</div>{/if}
 				</div>
+			{#if !preparing}<div class="live-source"><span>▣ &nbsp; Fuente: {sourceType === 'file' ? selectedFile?.name ?? 'Archivo de video' : 'Capturadora'}</span><span class:source-ready={ready}>{ready ? '✓ Fuente lista' : 'Sin señal'}</span></div>{/if}
 			</section>
 			<aside
 				class="control-panel"
@@ -505,7 +502,8 @@
 								>Actualizar dispositivos</button
 							>
 						{:else}
-							<label for="file">Archivo de video</label><input
+							<label for="file">Archivo de video</label>
+							<div class="signal-file"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg><span aria-hidden="true">{selectedFile?.name ?? 'Seleccionar video'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v10H3z"/></svg><input
 								id="file"
 								type="file"
 								accept="video/*"
@@ -515,6 +513,7 @@
 									selectedFile = event.currentTarget.files?.[0] ?? null;
 								}}
 							/>
+							</div>
 							<p class="hint">Se reproducirá en bucle.</p>
 						{/if}
 					{:else}
@@ -525,37 +524,34 @@
 								onclick={() => (annotated = !annotated)}
 								disabled={!connected}
 								aria-pressed={!annotated}
-								>{annotated ? 'Mostrar original' : 'Mostrar anotaciones'}</button
+								><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>{annotated ? 'Mostrar original' : 'Mostrar anotaciones'}</button
 							>{#if connected || connecting}<button class="primary" onclick={pauseAssistance}
-									>{connecting ? 'Cancelar conexión' : 'Detener asistencia'}</button
+									><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>{connecting ? 'Cancelar conexión' : 'Detener asistencia'}</button
 								>{:else}<button class="primary" onclick={startAssistance} disabled={!ready}
 									>Reintentar asistencia</button
 								>{/if}
 						</div>
 						</section>
 						<section class="events-placeholder">
-							<h2 class="home-card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /></svg>Eventos</h2>
-							<p class="muted">{evidenceCount} evidencias guardadas</p>
+							<header class="live-events-heading"><h2 class="home-card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /></svg>Eventos</h2><a href={resolve('/sessions/[id]', { id: sessionId }) + '?tab=evidence'} target="_blank" rel="noopener" aria-label="Ver todas las evidencias en otra pestaña">Ver todos →</a></header>
+							<p class="muted">Detecciones recientes guardadas ({evidenceCount})</p>
 							{#if evidenceError}<p role="alert">{evidenceError}</p>{/if}
 							<ul class="live-evidence">
 								{#each recentEvidence as item (item.id)}
-									<li><img src={evidenceImage(item)} alt="" /><span><strong>{item.label}</strong><small>{new Date(item.capturedAt).toLocaleTimeString('es-PE')} · {Math.round(item.confidence * 100)} %</small></span></li>
+									<li><img src={evidenceImage(item)} alt="" /><span><strong>{item.label}</strong><small>{item.videoSeconds === null ? new Date(item.capturedAt).toLocaleTimeString('es-PE') : formatDuration(Math.floor(item.videoSeconds))} <b>{Math.round(item.confidence * 100)} %</b></small></span></li>
 								{/each}
 							</ul>
 						</section>
-						<details class="technical-details">
-							<summary>Conexión</summary>
-							<dl class="technical">
-								<dt>Resolución</dt>
-								<dd>{resolution}</dd>
-								<dt>ICE</dt>
-								<dd>{iceState}</dd>
-							</dl>
-						</details>
+						<section class="live-connection">
+							<h2 class="home-card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0m-4 4h.01"/></svg>Conexión</h2>
+							<dl><div><dt>WebRTC</dt><dd class:source-ready={connected}>{connected ? 'Conectado' : connecting ? 'Conectando' : 'Sin conexión'}</dd></div>
+							<div><dt>Fuente</dt><dd>{sourceType === 'file' ? 'Archivo' : 'Capturadora'}</dd></div>
+							<div><dt>Calidad</dt><dd>{resolution}</dd></div></dl>
+						</section>
 					{/if}
-					<div class="workspace-status">
+					<div class="workspace-status" class:signal-ready={preparing && ready && !busy && !errorMessage}>
 						{#if preparing || preferences.value.showProcessingStatus || connecting || !connected}
-							<p class="connection-status" role="status">{status}</p>
+							<p class="connection-status" role="status">{#if preparing && ready && !busy && !errorMessage}<span class="signal-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8" /></svg></span>{/if}{status}</p>
 						{/if}
 						{#if errorMessage}<p class="error" role="alert">{errorMessage}</p>{/if}
 					</div>
@@ -563,7 +559,7 @@
 				<div class="control-actions">
 					{#if preparing}
 						<button onclick={preview} disabled={busy || (sourceType === 'file' && !selectedFile)}
-							>{busy
+							><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6M4 20v-6h6M5 9a8 8 0 0 1 13-4l2 5M4 14l2 5a8 8 0 0 0 13-4" /></svg>{busy
 								? 'Preparando...'
 								: ready
 									? 'Actualizar vista previa'
@@ -572,10 +568,10 @@
 						<button
 							class="primary"
 							onclick={startAssistance}
-							disabled={!ready || busy || connecting}>Iniciar asistencia</button
+							disabled={!ready || busy || connecting}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5a1 1 0 0 1 1.5-.86l12 7.5a1 1 0 0 1 0 1.72l-12 7.5A1 1 0 0 1 7 19.5z"/></svg>Iniciar asistencia</button
 						>
 						<a class="cancel-link" href={resolve('/sessions')}>Cancelar</a>
-					{:else}<button class="danger" onclick={finish}>Finalizar sesión</button>{/if}
+					{:else}<button class="danger" onclick={finish}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m5-12 4 4-4 4m-7-4h11"/></svg>Finalizar sesión</button>{/if}
 				</div>
 			</aside>
 		</div>

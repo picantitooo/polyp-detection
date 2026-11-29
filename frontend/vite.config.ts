@@ -1,11 +1,24 @@
+import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 
-export default defineConfig({
-	server: { host: '127.0.0.1', port: 5194 },
+export default defineConfig(({ mode }) => {
+	const { ENDOSIGHT_BACKEND_PORT = "8000" } = loadEnv(mode, process.cwd(), "ENDOSIGHT_");
+	return {
+	server: {
+		host: '127.0.0.1',
+		port: 5173,
+		strictPort: true,
+		proxy: {
+			'/api/': {
+				target: 'http://127.0.0.1:' + ENDOSIGHT_BACKEND_PORT,
+				rewrite: (path) => path.slice('/api'.length)
+			}
+		}
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({
@@ -46,4 +59,5 @@ export default defineConfig({
 			}
 		]
 	}
+	};
 });

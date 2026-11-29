@@ -39,6 +39,18 @@
 		{ href: '/evidence', label: 'Evidencia', pending: false },
 		{ href: '/reports', label: 'Informes', pending: false }
 	] as const;
+	const sectionNames: Record<string, string> = {
+		settings: 'Configuración',
+		help: 'Ayuda',
+		accessibility: 'Accesibilidad',
+		models: 'Modelos de IA',
+		'webrtc-test': 'Diagnóstico de conexión'
+	};
+	const currentSection = $derived.by(() => {
+		const segment = page.params.section ?? page.route.id?.split('/')[1] ?? '';
+		return links.find((link) => link.href === '/' + segment)?.label
+			?? sectionNames[segment] ?? 'EndoSight';
+	});
 	let preparing = $derived(page.route.id === '/sessions/new');
 	let live = $derived(page.route.id === '/sessions/[id]/live');
 </script>
@@ -75,6 +87,11 @@
 			<nav aria-label="Principal">
 				{#each links as link (link.href)}<a
 						href={resolve(link.href)}
+						onclick={(event) => {
+							if (link.href !== '/reports' || page.params.section !== 'reports' ||
+								event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+							if (!window.dispatchEvent(new Event('endosightreportslist', { cancelable: true }))) event.preventDefault();
+						}}
 						class:planned={link.pending}
 						class:current={link.href === '/'
 							? page.url.pathname === '/'
@@ -103,13 +120,20 @@
 						aria-current={page.url.pathname === '/help' ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/></svg>Ayuda</a
 					>
 				</nav>
-				<span class="sidebar-foot">Versión de investigación</span>
+				<span class="sidebar-foot"><strong>Modo investigación</strong><small>Asistencia endoscópica</small></span>
 			</div>
 		</div>
 	</aside>
 	<div class="application-body">
 		{#if !live}<header class="app-header">
-			<span>Panel de colonoscopia</span>
+			<nav class="header-breadcrumb" aria-label="Ubicación actual">
+				<a href={resolve('/')} aria-label="EndoSight, inicio">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons['/']} /></svg>
+					<span>EndoSight</span>
+				</a>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+				<strong aria-current="location">{currentSection}</strong>
+			</nav>
 			<div class="header-tools">
 			<button class="accessibility-trigger" aria-haspopup="dialog" onclick={() => accessibilityDialog.showModal()}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="1.5" /><path d="M4 8l8 2 8-2M12 10v5m0 0-4 6m4-6 4 6" /></svg>
