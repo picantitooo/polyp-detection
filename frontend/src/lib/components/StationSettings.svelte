@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { env } from '$env/dynamic/public';
+	import { apiUrl } from '$lib/api-url';
 	import { usePreferences } from '$lib/preferences/context.svelte';
 	import { useSessions } from '$lib/sessions/context.svelte';
 	import { listEvidence, listFindings, listReports } from '$lib/sessions/evidence';
@@ -15,8 +15,8 @@
 	async function checkService() {
 		service = 'checking';
 		try {
-			const url = (env.PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
-			const response = await fetch(url + '/health', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+
+			const response = await fetch(apiUrl + '/health', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
 			service = response.ok ? 'connected' : 'error';
 		} catch {
 			service = 'disconnected';
@@ -70,12 +70,7 @@
 				<summary><span class="support-topic-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={section.icon}/></svg></span><span><strong>{section.title}</strong><small>{section.description}</small></span><svg class="settings-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
 				<div class="settings-content">
 					{#if index === 0}
-						<label>Vista inicial del video
-							<select value={preferences.value.defaultVideo} disabled={!preferences.ready} onchange={(event) => preferences.update('defaultVideo', event.currentTarget.value as 'annotated' | 'original')}>
-								<option value="annotated">Video con anotaciones</option><option value="original">Video original</option>
-							</select>
-						</label>
-						<p class="hint">Puedes alternar las vistas durante la sesión.</p>
+						<p>Al iniciar la asistencia se muestra el video con anotaciones. Puedes cambiar al original desde los controles de la sesión.</p>
 						<p class="hint">Las etiquetas, la confianza, el color y el grosor se dibujan en el video del servidor y no se pueden cambiar desde esta interfaz.</p>
 						<a class="text-link" href={resolve('/accessibility')}>Opciones de accesibilidad →</a>
 					{:else if index === 1}
